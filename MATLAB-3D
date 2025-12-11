@@ -1,0 +1,157 @@
+
+Tinf = 18.5 + 273;          % Air temperature
+Ti   = 19 + 273;            % Initial bed temperature
+Tsg  = 40.6 + 273;          % Glass surface Temperature
+Tsp  = 50 + 273;            % PEI surface Temperature
+
+Time = 12 * 60;             % Total Time
+
+L = 0.5;                    % Length (m)
+W = 0.5;                    % Width (m)
+A = L * W;                  % Glass area (m2)
+Per = 2*(L+W);              % Perimeter
+Lh = A/Per;                 % Convection characteristic length
+
+glassth = 0.004;            % Thickness
+PEIth   = 0.003;
+
+
+glassDin = 2200;
+PEIDin   = 1305;            % Density Kg/m3
+AirDin = 1.153;
+
+
+Kg = 1.4;                   
+Kp = 0.22;                  % thermal conductivity
+kf = 0.0265;
+
+Cpg = 760;
+CpP = 1150;                 % specific heat  
+CpA = 1007;
+
+
+vcA = 1.615e-5;             % m2/s
+alpha = 2.289e-5;           % m2/s
+Pr = 0.7066;
+g = 9.81;                   % m/s2
+
+
+mP = PEIDin * A * PEIth;    % mass calculation
+mG = glassDin * A * glassth;
+
+P = 270;
+q_Flux_P = P / A;
+
+%====== Top side Calculations =======%
+
+vcA_t = 1.615e-5;             % m2/s
+alpha_t = 2.289e-5;           % m2/s
+Pr_t = 0.7066;
+kf_t = 0.02649;
+
+Tf_t = (Tsg + Tinf) / 2;
+
+Beta_t = 1 / Tf_t;
+
+Rel_t = (g * Beta_t * Lh^3 * (Tsg - Tinf)) / (vcA_t * alpha_t);
+
+if Rel_t < 1e7
+    Nu_t = 0.54 * Rel_t^(1/4);
+else
+    Nu_t = 0.15 * Rel_t^(1/3);
+end
+
+h_t = Nu_t * kf_t / Lh;           % convection coefficient
+
+R_Flux_t = (glassth / Kg) + (1 / h_t);
+
+
+%====== Time Calculations =======%
+
+t = 0:1:Time - 1 ; 
+TP = zeros(size(t));
+TG = zeros(size(t));
+dT = zeros(size(t));
+
+TP(1) = Ti;
+TG(1) = Ti;
+dT(1) = 19.1 + 273;
+
+
+U_G = (R_Flux_t)^-1;
+Bi = h_t * glassth / Kg;
+
+K_total = (((glassth / Kg) + (PEIth / Kp))^-1) * (glassth + PEIth);
+DIN_Total = ((glassDin * glassth) + (PEIDin * PEIth)) / (glassth + PEIth);
+VOL_Total = A * (glassth + PEIth);
+Cp_Total = ((Cpg * glassDin * glassth * A) + (CpP * PEIDin * PEIth * A))/((glassDin * glassth * A) + (PEIDin * PEIth * A)); 
+
+
+i = 1;
+dt = 1;
+while true
+    
+    if Bi < 0.1
+        theta_i_P = TP(i) - Tinf;
+        theta_i_G = TG(i) - Tinf;
+
+        dT(i) = ( ((TP(i) - Ti) / (Tsp - Ti)));
+
+        if dT(i) < 0.5              % control the amount of power 
+            dTC = 0;
+        elseif dT(i) < 0.75
+            dTC = 0.25;
+        elseif dT(i) < 1
+            dTC = 0.5;
+        else
+            dTC = 1;
+        end
+
+
+        Px = P * (1 - dTC);    
+        
+
+        a_P = (h_t) / ((Cp_Total * DIN_Total * (glassth + PEIth)));
+        b_P = (Px)/(DIN_Total * Cp_Total * VOL_Total);
+        
+           
+        Px = P * max (0, 1 - (TP(i) - Ti) / (Tsp - Ti));   % thermostat control
+
+       
+        a_g = (U_G * A) / (mG * Cpg);
+        b_g = (q_Flux_P * A) / (glassDin * glassth * Cpg);
+
+
+        theta_P = theta_i_P * exp(-a_P * dt) + (b_P / a_P) * (1 - exp(-a_P * dt));
+        TP(i + 1) = theta_P + Tinf;
+        
+        theta_g = theta_i_G * exp(-a_g * dt) + (b_g / a_g) * (1 - exp(-a_g * dt));
+        TG(i + 1) = theta_g + Tinf;
+        
+        i = i + 1;
+        
+        if i == Time
+            break;
+        end
+    else
+        disp ("Bi > 0.1")
+        break;
+    end
+    
+end
+
+
+%====== Plot =======%
+
+TP = TP - 273;
+TG = TG - 273;
+
+figure;
+plot(t/60, TP, 'b', 'LineWidth', 2); hold on;
+plot(t/60, TG, 'r', 'LineWidth', 2);
+
+xlabel('Time (min)');
+ylabel('Temperature (°C)');
+title('Correct Lumped Model with Calculated Natural Convection h(T)');
+legend('PEI Temperature', 'Glass Temperature');
+grid on;
