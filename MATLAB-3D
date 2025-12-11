@@ -39,7 +39,7 @@ g = 9.81;                   % m/s2
 mP = PEIDin * A * PEIth;    % mass calculation
 mG = glassDin * A * glassth;
 
-P = 270;
+P = 200;
 q_Flux_P = P / A;
 
 %====== Top side Calculations =======%
