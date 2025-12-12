@@ -70,17 +70,19 @@ R_Flux_t = (glassth / Kg) + (1 / h_t);
 
 t = 0:1:Time - 1 ; 
 TP = zeros(size(t));
-TG = zeros(size(t));
+TG = zeros(size(t));            % build data collectting matrices
 dT = zeros(size(t));
 
 TP(1) = Ti;
-TG(1) = Ti;
-dT(1) = 19.1 + 273;
+TG(1) = Ti;                     % the startup temperature in every
+dT(1) = 0;                      % surface
 
 
 U_G = (R_Flux_t)^-1;
-Bi = h_t * glassth / Kg;
+Bi = h_t * glassth / Kg;        % calculate the Bi number
 
+
+% The of both materials.
 K_total = (((glassth / Kg) + (PEIth / Kp))^-1) * (glassth + PEIth);
 DIN_Total = ((glassDin * glassth) + (PEIDin * PEIth)) / (glassth + PEIth);
 VOL_Total = A * (glassth + PEIth);
@@ -91,11 +93,12 @@ i = 1;
 dt = 1;
 while true
     
-    if Bi < 0.1
-        theta_i_P = TP(i) - Tinf;
+    if Bi < 0.1                     % check Bi number
+        theta_i_P = TP(i) - Tinf;   % this the value of theta_i
         theta_i_G = TG(i) - Tinf;
 
-        dT(i) = ( ((TP(i) - Ti) / (Tsp - Ti)));
+        dT(i) = ( ((TP(i) - Ti) / (Tsp - Ti))); % check the temperature
+                                                % differance
 
         if dT(i) < 0.5              % control the amount of power 
             dTC = 0;
@@ -108,19 +111,15 @@ while true
         end
 
 
-        Px = P * (1 - dTC);    
+        Px = P * (1 - dTC);         % the amount of power provided
         
-
+        
+        % generic LCM methods
         a_P = (h_t) / ((Cp_Total * DIN_Total * (glassth + PEIth)));
         b_P = (Px)/(DIN_Total * Cp_Total * VOL_Total);
         
-           
-        Px = P * max (0, 1 - (TP(i) - Ti) / (Tsp - Ti));   % thermostat control
-
-       
-        a_g = (U_G * A) / (mG * Cpg);
+        a_g = ((h_t) * A) / (mG * Cpg);
         b_g = (q_Flux_P * A) / (glassDin * glassth * Cpg);
-
 
         theta_P = theta_i_P * exp(-a_P * dt) + (b_P / a_P) * (1 - exp(-a_P * dt));
         TP(i + 1) = theta_P + Tinf;
@@ -128,6 +127,7 @@ while true
         theta_g = theta_i_G * exp(-a_g * dt) + (b_g / a_g) * (1 - exp(-a_g * dt));
         TG(i + 1) = theta_g + Tinf;
         
+        % add one more seconds
         i = i + 1;
         
         if i == Time
@@ -140,12 +140,12 @@ while true
     
 end
 
-
 %====== Plot =======%
 
-TP = TP - 273;
+TP = TP - 273;              % convert temperature to C
 TG = TG - 273;
 
+% plot the results
 figure;
 plot(t/60, TP, 'b', 'LineWidth', 2); hold on;
 plot(t/60, TG, 'r', 'LineWidth', 2);
